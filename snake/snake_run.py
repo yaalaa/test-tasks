@@ -7,6 +7,10 @@ snake/data/446133__justinvoke__crack-shatter.wav
 from https://freesound.org/people/JustInvoke/sounds/446133/
 Attribution 4.0
 
+snake/data/770339__mastersoundboy2005__pig-squealing-sound-effect.wav
+from https://freesound.org/people/Mastersoundboy2005/sounds/770339/
+Creative Commons
+
 """
 
 
@@ -22,7 +26,21 @@ import pygame as pg
 
 
 DIR_DATA = 'data'
+SND_FOOD = '446133__justinvoke__crack-shatter.wav'
+SND_SELF = '770339__mastersoundboy2005__pig-squealing-sound-effect.wav'
 
+
+@dataclasses.dataclass()
+class SoundEffect:
+    snd: pg.mixer.Sound  |None
+    chn: pg.mixer.Channel|None = None
+
+    def play( self, wait = False ):
+        if not self.snd: return
+        if     self.chn and not self.chn.get_busy(): self.chn = None
+        if not self.chn                            : self.chn = self.snd.play()
+        while wait and self.chn and self.chn.get_busy():
+            pg.time.wait( 1000 )
 
 @dataclasses.dataclass()
 class Options:
@@ -36,6 +54,7 @@ class Options:
     ch_snake             = 'O'
     ch_space             = ' '
     snd_crack    : pg.mixer.Sound|None = None
+    snd_self     : pg.mixer.Sound|None = None
 
     def calc_cell_idx( self, row, col ): return    row * self.cols +    col
     def calc_pt_idx  ( self, pt       ): return pt.row * self.cols + pt.col
@@ -73,7 +92,8 @@ class State:
         self.time       = 0
         self.wnd        = wnd
         self.opts       = opts
-        self.channel_crack : pg.mixer.Channel|None = None
+        self.effect_crack = SoundEffect( snd = opts.snd_crack )
+        self.effect_self  = SoundEffect( snd = opts.snd_self  )
         self.tail          : list[ Point ] = [ Point( row = int( opts.rows / 2 ), col = int( opts.cols / 2 ) ) ]
         self.dir           :       Point   = Point( row = 0, col = 1 )
         self.accel_line = 0
@@ -143,6 +163,8 @@ class State:
             new_pt.col = ( new_pt.col + self.opts.cols + self.dir.col ) % self.opts.cols
             # self-collision
             if any(( new_pt == pt for pt in self.tail )):
+                # sound
+                self.effect_self.play( wait = True )
                 self.exit = True
                 return
             # food collision
@@ -154,9 +176,7 @@ class State:
                 # speed up
                 self.accel_line += self.opts.line_accel / 100
                 # sound
-                if self.opts.snd_crack:
-                    if     self.channel_crack and not self.channel_crack.get_busy(): self.channel_crack = None
-                    if not self.channel_crack                                      : self.channel_crack = self.opts.snd_crack.play()
+                self.effect_crack.play()
             # step forward
             self.acc  -= 1
             # draw
@@ -172,7 +192,8 @@ class State:
 if __name__ == '__main__':
     pg.mixer.init()
     opts           = Options()
-    opts.snd_crack = pg.mixer.Sound( os.path.join( DIR_DATA, '446133__justinvoke__crack-shatter.wav' ) )
+    opts.snd_crack = pg.mixer.Sound( os.path.join( DIR_DATA, SND_FOOD ) )
+    opts.snd_self  = pg.mixer.Sound( os.path.join( DIR_DATA, SND_SELF ) )
     state          = None
     scr            = curses.initscr()
     try:
