@@ -1,11 +1,30 @@
+"""
+
+Run from the current folder
+python snake_run
+
+snake/data/446133__justinvoke__crack-shatter.wav
+from https://freesound.org/people/JustInvoke/sounds/446133/
+Attribution 4.0
+
+"""
+
+
+
 from   __future__  import annotations
 import curses
 import dataclasses
+import os
 import random
 import time
 
+import pygame as pg
 
-@dataclasses.dataclass( frozen = True)
+
+DIR_DATA = 'data'
+
+
+@dataclasses.dataclass()
 class Options:
     time_step_ms : int   = 20
     time_sleep   : float = time_step_ms / 1000
@@ -16,6 +35,7 @@ class Options:
     ch_food              = 'X'
     ch_snake             = 'O'
     ch_space             = ' '
+    snd_crack    : pg.mixer.Sound|None = None
 
     def calc_cell_idx( self, row, col ): return    row * self.cols +    col
     def calc_pt_idx  ( self, pt       ): return pt.row * self.cols + pt.col
@@ -53,11 +73,12 @@ class State:
         self.time       = 0
         self.wnd        = wnd
         self.opts       = opts
-        self.tail : [ Point ] = [ Point( row = int( opts.rows / 2 ), col = int( opts.cols / 2 ) ) ]
-        self.dir  :   Point   = Point( row = 0, col = 1 )
+        self.channel_crack : pg.mixer.Channel|None = None
+        self.tail          : list[ Point ] = [ Point( row = int( opts.rows / 2 ), col = int( opts.cols / 2 ) ) ]
+        self.dir           :       Point   = Point( row = 0, col = 1 )
         self.accel_line = 0
         self.acc        = 0
-        self.food : [ Food  ] = []
+        self.food          : list[ Food  ] = []
         self.all        = { self.opts.calc_cell_idx( r, c ) for r in range( self.opts.rows ) for c in range( self.opts.cols ) }
         # draw snake
         self.draw_pt( self.tail[ 0 ], self.opts.ch_snake )
@@ -132,6 +153,10 @@ class State:
                 self.food = self.food[ : f_idx ] + self.food[ f_idx + 1 : ]
                 # speed up
                 self.accel_line += self.opts.line_accel / 100
+                # sound
+                if self.opts.snd_crack:
+                    if     self.channel_crack and not self.channel_crack.get_busy(): self.channel_crack = None
+                    if not self.channel_crack                                      : self.channel_crack = self.opts.snd_crack.play()
             # step forward
             self.acc  -= 1
             # draw
@@ -145,9 +170,11 @@ class State:
 
 
 if __name__ == '__main__':
-    opts  = Options()
-    state = None
-    scr  = curses.initscr()
+    pg.mixer.init()
+    opts           = Options()
+    opts.snd_crack = pg.mixer.Sound( os.path.join( DIR_DATA, '446133__justinvoke__crack-shatter.wav' ) )
+    state          = None
+    scr            = curses.initscr()
     try:
         curses.curs_set(0)
         wnd = scr.subwin( opts.rows, opts.cols, 0, 0 )
@@ -170,6 +197,7 @@ if __name__ == '__main__':
             time.sleep( opts.time_sleep )
     finally:
         curses.endwin()
+        pg.quit()
     print( f'\n\n{'-' * 16}\n.bye.\n{'-' * 16}' )
     if state:
         print( f'Time: {state.time * opts.time_sleep} s' )
