@@ -1,4 +1,6 @@
 odfpy==1.4.1
 pandas==3.0.5
+# for Mac in requires Brew & brew install sdl3 sdl3_image sdl3_mixer sdl3_ttf sdl3_net sdl3_sound sdl2-compat sdl2_image sdl2_mixer sdl2_ttf sdl2_gfx sdl2_sound sdl2_net
+pygame-2.6.1
 PyYAML==6.0.3
 regex==2024.11.6
