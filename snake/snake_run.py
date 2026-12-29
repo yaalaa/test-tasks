@@ -51,7 +51,9 @@ class Options:
     speed_base   : float = 2
     line_accel   : float = 10
     ch_food              = 'X'
-    ch_snake             = 'O'
+    ch_snake             = 'O' # '\u26aa'
+    ch_snake_head        = 'O' # '\u2b24'
+    ch_snake_tail        = 'o' # '\u26ac'
     ch_space             = ' '
     snd_crack    : pg.mixer.Sound|None = None
     snd_self     : pg.mixer.Sound|None = None
@@ -101,7 +103,7 @@ class State:
         self.food          : list[ Food  ] = []
         self.all        = { self.opts.calc_cell_idx( r, c ) for r in range( self.opts.rows ) for c in range( self.opts.cols ) }
         # draw snake
-        self.draw_pt( self.tail[ 0 ], self.opts.ch_snake )
+        self.draw_tail( self.tail )
 
     def get_free_cels( self ) -> set:
         return ( self.all
@@ -110,7 +112,16 @@ class State:
                 )
 
     def draw_pt( self, pt : Point, ch ):
+        #self.wnd.addch( pt.row, pt.col, ch )
         self.wnd.addch( pt.row, pt.col, ord( ch ) )
+
+    def draw_tail( self, tail ):
+        cnt = len( tail )
+        for idx, pt in enumerate( tail ):
+            if   idx == cnt - 1: ch = self.opts.ch_snake_head
+            elif idx == 0      : ch = self.opts.ch_snake_tail
+            else               : ch = self.opts.ch_snake
+            self.draw_pt( pt, ch )
 
     def do( self ):
         self.do_food ()
@@ -150,6 +161,8 @@ class State:
         if new_dir:
             self_collision = new_dir.row * self.dir.row + new_dir.col * self.dir.col
             if self_collision < 0:
+                # sound
+                self.effect_self.play( wait = True )
                 self.exit = True
                 return
             if new_dir != self.dir: self.dir = new_dir
@@ -181,15 +194,17 @@ class State:
             self.acc  -= 1
             # draw
             if not f: self.draw_pt( self.tail[ 0 ], self.opts.ch_space )
-            self.draw_pt( new_pt, self.opts.ch_snake )
             self.changed = True
             # adjust tail
             if f: self.tail += [ new_pt ]
             else: self.tail  = self.tail[ 1: ] + [ new_pt ]
+            self.draw_tail( self.tail )
 
 
 
 if __name__ == '__main__':
+    import locale
+    locale.setlocale( locale.LC_ALL,'' )    
     pg.mixer.init()
     opts           = Options()
     opts.snd_crack = pg.mixer.Sound( os.path.join( DIR_DATA, SND_FOOD ) )
@@ -199,6 +214,7 @@ if __name__ == '__main__':
     try:
         curses.curs_set(0)
         wnd = scr.subwin( opts.rows, opts.cols, 0, 0 )
+        wnd.leaveok( True )
         wnd.nodelay( True )
         wnd.keypad ( True )
         wnd.border()
