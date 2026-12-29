@@ -221,7 +221,7 @@ if __name__ == '__main__':
         pg.quit()
     print( f'\n\n{'-' * 16}\n.bye.\n{'-' * 16}' )
     if state:
-        print( f'Time: {state.time * opts.time_sleep} s' )
+        print( f'Time: {state.time * opts.time_sleep:.1} s' )
         print( f'Tail: {len( state.tail )}' )
         if state.key:
             print( f'Key : {state.key}' )
