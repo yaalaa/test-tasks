@@ -25,6 +25,7 @@ import dataclasses
 import os
 import random
 import time
+import typing
 
 import pygame as pg
 
@@ -33,6 +34,67 @@ DIR_DATA         = 'data'
 SND_FOOD         = '446133__justinvoke__crack-shatter.wav'
 SND_FOOD_EXPIRED = '254892__tsidilin__bubble-pop-out.wav'
 SND_SELF         = '770339__mastersoundboy2005__pig-squealing-sound-effect.wav'
+
+
+@dataclasses.dataclass( frozen = True )
+class ColorRgb:
+    MAX_V = 1000
+
+    r : int
+    g : int
+    b : int
+
+    @classmethod
+    def val_from_std256( cls, val : int ) -> int: return int( val * cls.MAX_V / 255 )
+    @classmethod
+    def val_from_hex   ( cls, val : str ) -> int: return cls.val_from_std256( int( val, 16 ) )
+    @classmethod
+    def from_hex( cls, color_hex : str ) -> typing.Self:
+        return cls(
+            r = cls.val_from_hex( color_hex[   : 2 ] ),
+            g = cls.val_from_hex( color_hex[ 2 : 4 ] ),
+            b = cls.val_from_hex( color_hex[ 4 : 6 ] ),
+        )
+
+
+class Colors:
+    black            = 32
+    white            = 33
+    red              = 34
+    green            = 35
+    blue             = 36
+    yellow           = 37
+
+    pair_default     = ( white, black )
+    pair_snake       = 16
+    pair_food_early  = 17
+    pair_food_mature = 18
+
+    colors = (
+        ( black , ColorRgb.from_hex( '000000' ) ),
+        ( white , ColorRgb.from_hex( 'ffffff' ) ),
+        ( red   , ColorRgb.from_hex( 'ff0000' ) ),
+        ( green , ColorRgb.from_hex( '00ff00' ) ),
+        ( blue  , ColorRgb.from_hex( '0000ff' ) ),
+        ( yellow, ColorRgb.from_hex( 'ffff00' ) ),
+    )
+    pairs  = (
+        ( pair_snake      , white , black ),
+        ( pair_food_early , green , black ),
+        ( pair_food_mature, yellow, black ),
+    )
+
+    @classmethod
+    def attr( cls, pair : int ): return curses.color_pair( pair )
+
+    @classmethod
+    def init( cls ):
+        curses.start_color()
+        for idx, color in cls.colors:
+            curses.init_color( idx, color.r, color.g, color.b )
+        curses.assume_default_colors( cls.pair_default[ 0 ], cls.pair_default[ 1 ] )
+        for idx, fg, bg in cls.pairs:
+            curses.init_pair( idx, fg, bg )
 
 
 @dataclasses.dataclass()
@@ -46,6 +108,7 @@ class SoundEffect:
         if not self.chn                            : self.chn = self.snd.play()
         while wait and self.chn and self.chn.get_busy():
             pg.time.wait( 1000 )
+
 
 @dataclasses.dataclass()
 class Options:
@@ -118,17 +181,23 @@ class State:
                 - { self.opts.calc_pt_idx( f.pt ) for f  in self.food }
                 )
 
-    def draw_pt( self, pt : Point, ch ):
+    def draw_pt( self, pt : Point, ch, attr = None ):
         #self.wnd.addch( pt.row, pt.col, ch )
-        self.wnd.addch( pt.row, pt.col, ord( ch ) )
+        if attr is not None:
+            self.wnd.addch( pt.row, pt.col, ord( ch ), attr )
+        else:
+            self.wnd.addch( pt.row, pt.col, ord( ch ) )
+
+    def erase_pt( self, pt : Point ):
+        self.draw_pt( pt, self.opts.ch_space )
 
     def draw_tail( self, tail ):
         cnt = len( tail )
         for idx, pt in enumerate( tail ):
-            if   idx == cnt - 1: ch = self.opts.ch_snake_head
-            elif idx == 0      : ch = self.opts.ch_snake_tail
-            else               : ch = self.opts.ch_snake
-            self.draw_pt( pt, ch )
+            if   idx == cnt - 1: ch = self.opts.ch_snake_head; attr = Colors.attr( Colors.pair_snake )
+            elif idx == 0      : ch = self.opts.ch_snake_tail; attr = Colors.attr( Colors.pair_snake )
+            else               : ch = self.opts.ch_snake     ; attr = Colors.attr( Colors.pair_snake )
+            self.draw_pt( pt, ch, attr )
 
     def do( self ):
         self.do_food ()
@@ -141,7 +210,7 @@ class State:
         # remove expired
         for f in self.food:
             if f.expiration > self.time: continue
-            self.draw_pt( f.pt, self.opts.ch_space )
+            self.erase_pt( f.pt )
             self.changed = True
             # sound
             self.effect_food_expired.play()
@@ -157,7 +226,7 @@ class State:
                     born       = self.time,
                     expiration = self.time + Food.SIMPLE_LIFE / self.opts.time_sleep,
                 ) )
-                self.draw_pt( food_pt, self.opts.ch_food )
+                self.draw_pt( food_pt, self.opts.ch_food, Colors.attr( Colors.pair_food_mature ) )
                 self.changed = True
 
     def do_snake( self ):
@@ -202,7 +271,7 @@ class State:
             # step forward
             self.acc  -= 1
             # draw
-            if not f: self.draw_pt( self.tail[ 0 ], self.opts.ch_space )
+            if not f: self.erase_pt( self.tail[ 0 ] )
             self.changed = True
             # adjust tail
             if f: self.tail += [ new_pt ]
@@ -222,6 +291,9 @@ if __name__ == '__main__':
     state          = None
     scr            = curses.initscr()
     try:
+        Colors.init()
+        # colors = curses.COLORS
+        # pairs  = curses.COLOR_PAIRS
         curses.curs_set(0)
         wnd = scr.subwin( opts.rows, opts.cols, 0, 0 )
         wnd.leaveok( True )
@@ -251,6 +323,8 @@ if __name__ == '__main__':
         print( f'Tail: {len( state.tail )}' )
         if state.key:
             print( f'Key : {state.key}' )
+        # print( f'Colors: {colors}')
+        # print( f'Colors pairs: {pairs}')
 
 
 
