@@ -11,6 +11,10 @@ snake/data/770339__mastersoundboy2005__pig-squealing-sound-effect.wav
 from https://freesound.org/people/Mastersoundboy2005/sounds/770339/
 Creative Commons
 
+snake/data/254892__tsidilin__bubble-pop-out.wav
+from https://freesound.org/people/tsidilin/sounds/254892/
+Creative Commons
+
 """
 
 
@@ -25,9 +29,10 @@ import time
 import pygame as pg
 
 
-DIR_DATA = 'data'
-SND_FOOD = '446133__justinvoke__crack-shatter.wav'
-SND_SELF = '770339__mastersoundboy2005__pig-squealing-sound-effect.wav'
+DIR_DATA         = 'data'
+SND_FOOD         = '446133__justinvoke__crack-shatter.wav'
+SND_FOOD_EXPIRED = '254892__tsidilin__bubble-pop-out.wav'
+SND_SELF         = '770339__mastersoundboy2005__pig-squealing-sound-effect.wav'
 
 
 @dataclasses.dataclass()
@@ -44,19 +49,20 @@ class SoundEffect:
 
 @dataclasses.dataclass()
 class Options:
-    time_step_ms : int   = 20
-    time_sleep   : float = time_step_ms / 1000
-    rows         : int   = 25
-    cols         : int   = 80
-    speed_base   : float = 2
-    line_accel   : float = 10
-    ch_food              = 'X'
-    ch_snake             = 'O' # '\u26aa'
-    ch_snake_head        = 'O' # '\u2b24'
-    ch_snake_tail        = 'o' # '\u26ac'
-    ch_space             = ' '
-    snd_crack    : pg.mixer.Sound|None = None
-    snd_self     : pg.mixer.Sound|None = None
+    time_step_ms     : int                 = 20
+    time_sleep       : float               = time_step_ms / 1000
+    rows             : int                 = 25
+    cols             : int                 = 80
+    speed_base       : float               = 2
+    line_accel       : float               = 10
+    ch_food                                = 'X'
+    ch_snake                               = 'O' # '\u26aa'
+    ch_snake_head                          = 'O' # '\u2b24'
+    ch_snake_tail                          = 'o' # '\u26ac'
+    ch_space                               = ' '
+    snd_crack        : pg.mixer.Sound|None = None
+    snd_self         : pg.mixer.Sound|None = None
+    snd_food_expired : pg.mixer.Sound|None = None
 
     def calc_cell_idx( self, row, col ): return    row * self.cols +    col
     def calc_pt_idx  ( self, pt       ): return pt.row * self.cols + pt.col
@@ -94,8 +100,9 @@ class State:
         self.time       = 0
         self.wnd        = wnd
         self.opts       = opts
-        self.effect_crack = SoundEffect( snd = opts.snd_crack )
-        self.effect_self  = SoundEffect( snd = opts.snd_self  )
+        self.effect_crack         = SoundEffect( snd = opts.snd_crack        )
+        self.effect_self          = SoundEffect( snd = opts.snd_self         )
+        self.effect_food_expired  = SoundEffect( snd = opts.snd_food_expired )
         self.tail          : list[ Point ] = [ Point( row = int( opts.rows / 2 ), col = int( opts.cols / 2 ) ) ]
         self.dir           :       Point   = Point( row = 0, col = 1 )
         self.accel_line = 0
@@ -136,6 +143,8 @@ class State:
             if f.expiration > self.time: continue
             self.draw_pt( f.pt, self.opts.ch_space )
             self.changed = True
+            # sound
+            self.effect_food_expired.play()
         self.food = [ f for f in self.food if f.expiration > self.time ]
         # simple
         if len( self.food ) < Food.FOOD_MAX and self.time % int( Food.SIMPLE_BORN / self.opts.time_sleep ) == int( Food.SIMPLE_OFS / self.opts.time_sleep ):
@@ -203,12 +212,13 @@ class State:
 
 
 if __name__ == '__main__':
-    import locale
-    locale.setlocale( locale.LC_ALL,'' )    
+    # import locale
+    # locale.setlocale( locale.LC_ALL,'' )    
     pg.mixer.init()
-    opts           = Options()
-    opts.snd_crack = pg.mixer.Sound( os.path.join( DIR_DATA, SND_FOOD ) )
-    opts.snd_self  = pg.mixer.Sound( os.path.join( DIR_DATA, SND_SELF ) )
+    opts                   = Options()
+    opts.snd_crack         = pg.mixer.Sound( os.path.join( DIR_DATA, SND_FOOD         ) )
+    opts.snd_self          = pg.mixer.Sound( os.path.join( DIR_DATA, SND_SELF         ) )
+    opts.snd_food_expired  = pg.mixer.Sound( os.path.join( DIR_DATA, SND_FOOD_EXPIRED ) )
     state          = None
     scr            = curses.initscr()
     try:
