@@ -60,19 +60,22 @@ class ColorRgb:
 class Colors:
     black            = 32
     white            = 33
-    red              = 34
-    green            = 35
-    blue             = 36
-    yellow           = 37
+    wd0              = 34
+    red              = 35
+    green            = 36
+    blue             = 37
+    yellow           = 38
 
     pair_default     = ( white, black )
     pair_snake       = 16
-    pair_food_early  = 17
-    pair_food_mature = 18
+    pair_snake2      = 17
+    pair_food_early  = 18
+    pair_food_mature = 19
 
     colors = (
         ( black , ColorRgb.from_hex( '000000' ) ),
         ( white , ColorRgb.from_hex( 'ffffff' ) ),
+        ( wd0   , ColorRgb.from_hex( 'd0d0d0' ) ),
         ( red   , ColorRgb.from_hex( 'ff0000' ) ),
         ( green , ColorRgb.from_hex( '00ff00' ) ),
         ( blue  , ColorRgb.from_hex( '0000ff' ) ),
@@ -80,12 +83,14 @@ class Colors:
     )
     pairs  = (
         ( pair_snake      , white , black ),
+        ( pair_snake2     , wd0   , black ),
         ( pair_food_early , green , black ),
         ( pair_food_mature, yellow, black ),
     )
 
     @classmethod
-    def attr( cls, pair : int ): return curses.color_pair( pair )
+    def attr( cls, pair : int, bold = False ): 
+        return curses.color_pair( pair ) | ( curses.A_BOLD if bold else 0 )
 
     @classmethod
     def init( cls ):
@@ -199,9 +204,10 @@ class State:
     def draw_tail( self, tail ):
         cnt = len( tail )
         for idx, pt in enumerate( tail ):
-            if   idx == cnt - 1: ch = self.opts.ch_snake_head; attr = Colors.attr( Colors.pair_snake )
-            elif idx == 0      : ch = self.opts.ch_snake_tail; attr = Colors.attr( Colors.pair_snake )
-            else               : ch = self.opts.ch_snake     ; attr = Colors.attr( Colors.pair_snake )
+            if   idx == cnt - 1            : ch = self.opts.ch_snake_head; attr = Colors.attr( Colors.pair_snake, bold = True )
+            elif idx == 0                  : ch = self.opts.ch_snake_tail; attr = Colors.attr( Colors.pair_snake  )
+            elif ( cnt - 1 - idx ) % 2 == 1: ch = self.opts.ch_snake     ; attr = Colors.attr( Colors.pair_snake2 )
+            else                           : ch = self.opts.ch_snake     ; attr = Colors.attr( Colors.pair_snake  )
             self.draw_pt( pt, ch, attr )
 
     def do( self ):
