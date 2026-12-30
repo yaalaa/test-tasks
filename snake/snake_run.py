@@ -71,6 +71,7 @@ class Colors:
     pair_snake2      = 17
     pair_food_early  = 18
     pair_food_mature = 19
+    pair_food_dry    = 20
 
     colors = (
         ( black , ColorRgb.from_hex( '000000' ) ),
@@ -86,6 +87,7 @@ class Colors:
         ( pair_snake2     , wd0   , black ),
         ( pair_food_early , green , black ),
         ( pair_food_mature, yellow, black ),
+        ( pair_food_dry   , red   , black ),
     )
 
     @classmethod
@@ -145,23 +147,23 @@ class Point:
 
 @dataclasses.dataclass
 class Food:
-    # kinds
-    KIND_SIMPLE   = 'simple'
-    # common
-    FOOD_MAX      = 20
-    # new simple food
-    SIMPLE_LIFE   = 25
-    SIMPLE_MATURE = 14
-    SIMPLE_BORN   =  5
-    SIMPLE_OFS    =  2
-    SIMPLE_EARLY  = 1
-    SIMPLE_MATURE = 2
+    KIND_SIMPLE         = 'simple'
+    FOOD_MAX            = 20
+    SIMPLE_LIFE         = 25
+    SIMPLE_MATURE       = 14
+    SIMPLE_DRY          = 21
+    SIMPLE_BORN         =  5
+    SIMPLE_OFS          =  2
+    SIMPLE_STAGE_EARLY  = 1
+    SIMPLE_STAGE_MATURE = 2
+    SIMPLE_STAGE_DRY    = 3
 
     pt         : Point
     kind       : str
     born       : int
     stage      : int
     mature     : int
+    dry        : int
     expiration : int
 
 
@@ -226,7 +228,13 @@ class State:
                 # sound
                 self.effect_food_expired.play()
                 continue
-            if f.stage == Food.SIMPLE_EARLY and f.mature <= self.time:
+            if f.stage < Food.SIMPLE_STAGE_DRY    and f.dry    <= self.time:
+                f.stage = Food.SIMPLE_STAGE_DRY
+                self.draw_pt( f.pt, self.opts.ch_food, Colors.attr( Colors.pair_food_dry    ) )
+                self.changed = True
+                continue
+            if f.stage < Food.SIMPLE_STAGE_MATURE and f.mature <= self.time:
+                f.stage = Food.SIMPLE_STAGE_MATURE
                 self.draw_pt( f.pt, self.opts.ch_food, Colors.attr( Colors.pair_food_mature ) )
                 self.changed = True
                 continue
@@ -240,8 +248,9 @@ class State:
                     pt         = food_pt,
                     kind       = Food.KIND_SIMPLE,
                     born       = self.time,
-                    stage      = Food.SIMPLE_EARLY,
+                    stage      = Food.SIMPLE_STAGE_EARLY,
                     mature     = self.time + Food.SIMPLE_MATURE / self.opts.time_sleep,
+                    dry        = self.time + Food.SIMPLE_DRY    / self.opts.time_sleep,
                     expiration = self.time + Food.SIMPLE_LIFE   / self.opts.time_sleep,
                 ) )
                 self.draw_pt( food_pt, self.opts.ch_food, Colors.attr( Colors.pair_food_early ) )
@@ -337,7 +346,7 @@ if __name__ == '__main__':
         pg.quit()
     print( f'\n\n{'-' * 16}\n.bye.\n{'-' * 16}' )
     if state:
-        print( f'Time: {state.time * opts.time_sleep:.1} s' )
+        print( f'Time: {state.time * opts.time_sleep:.1f} s' )
         print( f'Tail: {len( state.tail )}' )
         if state.key:
             print( f'Key : {state.key}' )
