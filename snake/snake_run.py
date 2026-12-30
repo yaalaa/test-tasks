@@ -141,17 +141,22 @@ class Point:
 @dataclasses.dataclass
 class Food:
     # kinds
-    KIND_SIMPLE = 'simple'
+    KIND_SIMPLE   = 'simple'
     # common
-    FOOD_MAX    = 20
+    FOOD_MAX      = 20
     # new simple food
-    SIMPLE_LIFE = 25
-    SIMPLE_BORN =  5
-    SIMPLE_OFS  =  2
+    SIMPLE_LIFE   = 25
+    SIMPLE_MATURE = 14
+    SIMPLE_BORN   =  5
+    SIMPLE_OFS    =  2
+    SIMPLE_EARLY  = 1
+    SIMPLE_MATURE = 2
 
     pt         : Point
     kind       : str
     born       : int
+    stage      : int
+    mature     : int
     expiration : int
 
 
@@ -209,11 +214,16 @@ class State:
     def do_food( self ):
         # remove expired
         for f in self.food:
-            if f.expiration > self.time: continue
-            self.erase_pt( f.pt )
-            self.changed = True
-            # sound
-            self.effect_food_expired.play()
+            if f.expiration <= self.time: 
+                self.erase_pt( f.pt )
+                self.changed = True
+                # sound
+                self.effect_food_expired.play()
+                continue
+            if f.stage == Food.SIMPLE_EARLY and f.mature <= self.time:
+                self.draw_pt( f.pt, self.opts.ch_food, Colors.attr( Colors.pair_food_mature ) )
+                self.changed = True
+                continue
         self.food = [ f for f in self.food if f.expiration > self.time ]
         # simple
         if len( self.food ) < Food.FOOD_MAX and self.time % int( Food.SIMPLE_BORN / self.opts.time_sleep ) == int( Food.SIMPLE_OFS / self.opts.time_sleep ):
@@ -224,9 +234,11 @@ class State:
                     pt         = food_pt,
                     kind       = Food.KIND_SIMPLE,
                     born       = self.time,
-                    expiration = self.time + Food.SIMPLE_LIFE / self.opts.time_sleep,
+                    stage      = Food.SIMPLE_EARLY,
+                    mature     = self.time + Food.SIMPLE_MATURE / self.opts.time_sleep,
+                    expiration = self.time + Food.SIMPLE_LIFE   / self.opts.time_sleep,
                 ) )
-                self.draw_pt( food_pt, self.opts.ch_food, Colors.attr( Colors.pair_food_mature ) )
+                self.draw_pt( food_pt, self.opts.ch_food, Colors.attr( Colors.pair_food_early ) )
                 self.changed = True
 
     def do_snake( self ):
